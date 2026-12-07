@@ -1,0 +1,1149 @@
+openapi: 3.0.3
+info:
+  title: NutriCheck UNTAD & Kota Palu API
+  version: 2.0.0
+  description: >-
+    API Pelacak Gizi Harian dan Katalog Kuliner Kampus Universitas Tadulako (UNTAD)
+    serta Kota Palu, Sulawesi Tengah. Seluruh request wajib menyertakan header
+    x-api-key. Operasi penulisan katalog serta pengelolaan catatan konsumsi harian
+    memerlukan Bearer token dari endpoint /login.
+servers:
+  - url: http://localhost:3000
+    description: Server Lokal Pengembangan
+tags:
+  - name: Auth
+    description: Registrasi dan autentikasi pengguna
+  - name: Locations (v2)
+    description: Lokasi kantin UNTAD & kuliner Palu beserta cuaca Open-Meteo
+  - name: Foods (v2)
+    description: Katalog makanan lokal UNTAD/Palu dan pencarian Open Food Facts
+  - name: Food Logs (v2)
+    description: Catatan konsumsi makanan harian (CRUD lengkap)
+  - name: Nutrition Summary (v2)
+    description: Ringkasan nutrisi harian beserta kondisi cuaca UNTAD Palu
+  - name: Legacy v1 (Deprecated)
+    description: Endpoint Project Based 1 yang dipertahankan dengan header Sunset
+security:
+  - ApiKeyAuth: []
+
+paths:
+  /register:
+    post:
+      tags: [Auth]
+      summary: Registrasi akun mahasiswa baru
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Akun berhasil dibuat
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Registrasi akun berhasil
+                  user:
+                    $ref: '#/components/schemas/UserPublic'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+
+  /login:
+    post:
+      tags: [Auth]
+      summary: Login untuk memperoleh Bearer JWT token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Login berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+
+  /v2/locations:
+    get:
+      tags: [Locations (v2)]
+      summary: Daftar lokasi kantin UNTAD & kuliner Palu (beserta cuaca Open-Meteo)
+      parameters:
+        - name: category
+          in: query
+          required: false
+          description: Filter kategori lokasi (kantin_kampus, kuliner_kota, kafe_belajar)
+          schema:
+            type: string
+            enum: [kantin_kampus, kuliner_kota, kafe_belajar]
+      responses:
+        '200':
+          description: Daftar lokasi berhasil diambil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: success
+                  version:
+                    type: string
+                    example: '2.0'
+                  count:
+                    type: integer
+                    example: 5
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Location'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+    post:
+      tags: [Locations (v2)]
+      summary: Menambah lokasi kantin/kuliner baru (Admin only)
+      security:
+        - ApiKeyAuth: []
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LocationInput'
+      responses:
+        '201':
+          description: Lokasi berhasil ditambahkan
+          headers:
+            Location:
+              description: URI resource lokasi yang baru dibuat
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SingleLocationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+
+  /v2/locations/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: ID lokasi kantin/kuliner
+        schema:
+          type: integer
+          minimum: 1
+        example: 1
+    get:
+      tags: [Locations (v2)]
+      summary: Detail lokasi beserta cuaca Open-Meteo dan daftar menu terkait
+      responses:
+        '200':
+          description: Detail lokasi berhasil diambil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SingleLocationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+    put:
+      tags: [Locations (v2)]
+      summary: Memperbarui data lokasi (Admin only)
+      security:
+        - ApiKeyAuth: []
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LocationInput'
+      responses:
+        '200':
+          description: Lokasi berhasil diperbarui
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SingleLocationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+    delete:
+      tags: [Locations (v2)]
+      summary: Menghapus lokasi (Admin only)
+      security:
+        - ApiKeyAuth: []
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Lokasi berhasil dihapus
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeleteResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+
+  /v2/foods:
+    get:
+      tags: [Foods (v2)]
+      summary: Daftar katalog makanan UNTAD & Kota Palu
+      parameters:
+        - name: locationId
+          in: query
+          required: false
+          schema:
+            type: integer
+        - name: category
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Daftar makanan berhasil diambil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                  version:
+                    type: string
+                  count:
+                    type: integer
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Food'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+    post:
+      tags: [Foods (v2)]
+      summary: Menambah menu makanan ke katalog (Admin only)
+      security:
+        - ApiKeyAuth: []
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FoodInput'
+      responses:
+        '201':
+          description: Menu makanan berhasil ditambahkan
+          headers:
+            Location:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SingleFoodResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+
+  /v2/foods/search:
+    get:
+      tags: [Foods (v2)]
+      summary: Mencari makanan via Open Food Facts API dengan fallback katalog lokal
+      parameters:
+        - name: q
+          in: query
+          required: true
+          description: Kata kunci pencarian (minimal 2 karakter)
+          schema:
+            type: string
+            minLength: 2
+          example: kaledo
+      responses:
+        '200':
+          description: Hasil pencarian makanan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                  version:
+                    type: string
+                  message:
+                    type: string
+                  count:
+                    type: integer
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Food'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+
+  /v2/foods/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        example: 1
+    get:
+      tags: [Foods (v2)]
+      summary: Detail satu makanan beserta informasi lokasi
+      responses:
+        '200':
+          description: Detail makanan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SingleFoodResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+    put:
+      tags: [Foods (v2)]
+      summary: Memperbarui menu katalog makanan (Admin only)
+      security:
+        - ApiKeyAuth: []
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FoodInput'
+      responses:
+        '200':
+          description: Menu berhasil diperbarui
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SingleFoodResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+    delete:
+      tags: [Foods (v2)]
+      summary: Menghapus menu katalog makanan (Admin only)
+      security:
+        - ApiKeyAuth: []
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Menu berhasil dihapus
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeleteResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+
+  /v2/food-logs:
+    get:
+      tags: [Food Logs (v2)]
+      summary: Membaca daftar catatan konsumsi makanan harian
+      security:
+        - ApiKeyAuth: []
+        - BearerAuth: []
+      parameters:
+        - name: date
+          in: query
+          required: false
+          description: Filter tanggal format YYYY-MM-DD
+          schema:
+            type: string
+            example: '2026-12-07'
+        - name: locationId
+          in: query
+          required: false
+          schema:
+            type: integer
+        - name: allUsers
+          in: query
+          required: false
+          description: Khusus role admin untuk melihat seluruh catatan pengguna
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Daftar catatan makanan berhasil diambil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                  version:
+                    type: string
+                  message:
+                    type: string
+                  count:
+                    type: integer
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/FoodLog'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+    post:
+      tags: [Food Logs (v2)]
+      summary: Menambah catatan konsumsi makanan baru (format v2 dengan portionGram dan nested nutrition)
+      security:
+        - ApiKeyAuth: []
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FoodLogInput'
+      responses:
+        '201':
+          description: Catatan konsumsi berhasil ditambahkan
+          headers:
+            Location:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SingleFoodLogResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+    delete:
+      tags: [Food Logs (v2)]
+      summary: Menghapus seluruh catatan makanan milik pengguna yang login
+      security:
+        - ApiKeyAuth: []
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Seluruh catatan makanan pengguna berhasil dihapus
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeleteResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+
+  /v2/food-logs/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        example: 1
+    get:
+      tags: [Food Logs (v2)]
+      summary: Detail satu catatan konsumsi makanan
+      security:
+        - ApiKeyAuth: []
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Detail catatan ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SingleFoodLogResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+    put:
+      tags: [Food Logs (v2)]
+      summary: Memperbarui catatan konsumsi makanan
+      security:
+        - ApiKeyAuth: []
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FoodLogInput'
+      responses:
+        '200':
+          description: Catatan makanan berhasil diperbarui
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SingleFoodLogResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+    delete:
+      tags: [Food Logs (v2)]
+      summary: Menghapus satu catatan konsumsi makanan
+      security:
+        - ApiKeyAuth: []
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Catatan makanan berhasil dihapus
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeleteResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+
+  /v2/nutrition-summary:
+    get:
+      tags: [Nutrition Summary (v2)]
+      summary: Ringkasan total nutrisi harian + kondisi cuaca UNTAD Palu
+      security:
+        - ApiKeyAuth: []
+        - BearerAuth: []
+      parameters:
+        - name: date
+          in: query
+          required: false
+          description: Tanggal format YYYY-MM-DD (default hari ini)
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Ringkasan nutrisi harian berhasil dihitung
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                  version:
+                    type: string
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/NutritionSummary'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+
+  /v1/auth/login:
+    post:
+      tags: [Legacy v1 (Deprecated)]
+      summary: Login versi lama (gunakan /login)
+      deprecated: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Login berhasil (menyertakan header Sunset)
+          headers:
+            Sunset:
+              schema:
+                type: string
+              example: Wed, 30 Jun 2027 23:59:59 GMT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/menu/search:
+    get:
+      tags: [Legacy v1 (Deprecated)]
+      summary: Pencarian makanan format lama Project Based 1 (gunakan /v2/foods/search)
+      deprecated: true
+      security:
+        - ApiKeyAuth: []
+        - BearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Daftar makanan format datar v1
+          headers:
+            Sunset:
+              schema:
+                type: string
+              example: Wed, 30 Jun 2027 23:59:59 GMT
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/menu/history:
+    get:
+      tags: [Legacy v1 (Deprecated)]
+      summary: Riwayat makanan format lama (gunakan /v2/food-logs)
+      deprecated: true
+      security:
+        - ApiKeyAuth: []
+        - BearerAuth: []
+      parameters:
+        - name: date
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: all
+          in: query
+          required: false
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Riwayat makanan format datar v1 (portion, calories, protein, fat, carbs)
+          headers:
+            Sunset:
+              schema:
+                type: string
+              example: Wed, 30 Jun 2027 23:59:59 GMT
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/menu/summary:
+    get:
+      tags: [Legacy v1 (Deprecated)]
+      summary: Ringkasan nutrisi format lama (gunakan /v2/nutrition-summary)
+      deprecated: true
+      security:
+        - ApiKeyAuth: []
+        - BearerAuth: []
+      parameters:
+        - name: date
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Ringkasan nutrisi format v1
+          headers:
+            Sunset:
+              schema:
+                type: string
+              example: Wed, 30 Jun 2027 23:59:59 GMT
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: x-api-key
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    Nutrition:
+      type: object
+      required: [calories, protein, fat, carbs]
+      properties:
+        calories:
+          type: number
+          example: 480
+        protein:
+          type: number
+          example: 32
+        fat:
+          type: number
+          example: 28
+        carbs:
+          type: number
+          example: 22
+
+    Weather:
+      type: object
+      properties:
+        available:
+          type: boolean
+        source:
+          type: string
+          example: Open-Meteo API
+        temperatureC:
+          type: number
+          nullable: true
+          example: 31.4
+        windSpeedKmh:
+          type: number
+          nullable: true
+          example: 11.2
+        humidityPercent:
+          type: number
+          nullable: true
+          example: 72
+        condition:
+          type: string
+          example: Cerah Berawan
+        hydrationTip:
+          type: string
+        observedAt:
+          type: string
+          nullable: true
+
+    Location:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: Kantin Utama Universitas Tadulako
+        area:
+          type: string
+          example: Kampus UNTAD Tondo, Palu Timur
+        category:
+          type: string
+          example: kantin_kampus
+        latitude:
+          type: number
+          example: -0.8364
+        longitude:
+          type: number
+          example: 119.8936
+        weather:
+          $ref: '#/components/schemas/Weather'
+
+    LocationInput:
+      type: object
+      required: [name, area, category, latitude, longitude]
+      properties:
+        name:
+          type: string
+          example: Kantin FISIP UNTAD
+        area:
+          type: string
+          example: Kampus UNTAD Tondo, Palu Timur
+        category:
+          type: string
+          enum: [kantin_kampus, kuliner_kota, kafe_belajar]
+          example: kantin_kampus
+        latitude:
+          type: number
+          example: -0.8375
+        longitude:
+          type: number
+          example: 119.893
+
+    SingleLocationResponse:
+      type: object
+      properties:
+        status:
+          type: string
+        version:
+          type: string
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/Location'
+
+    Food:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: Kaledo (Kaki Lembu Donggala)
+        brand:
+          type: string
+          example: Kuliner Khas Palu
+        category:
+          type: string
+          example: makanan_khas_palu
+        locationId:
+          type: integer
+          example: 3
+        portionGram:
+          type: number
+          example: 350
+        nutrition:
+          $ref: '#/components/schemas/Nutrition'
+        source:
+          type: string
+          example: local_palu
+        location:
+          $ref: '#/components/schemas/Location'
+
+    FoodInput:
+      type: object
+      required: [name, category, locationId, portionGram, nutrition]
+      properties:
+        name:
+          type: string
+          example: Kapurung Khas Palu
+        brand:
+          type: string
+          example: Kuliner Palu
+        category:
+          type: string
+          example: makanan_khas_palu
+        locationId:
+          type: integer
+          example: 4
+        portionGram:
+          type: number
+          example: 300
+        nutrition:
+          $ref: '#/components/schemas/Nutrition'
+
+    SingleFoodResponse:
+      type: object
+      properties:
+        status:
+          type: string
+        version:
+          type: string
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/Food'
+
+    FoodLog:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        userId:
+          type: integer
+          example: 2
+        username:
+          type: string
+          example: mahasiswa
+        foodId:
+          type: integer
+          nullable: true
+          example: 4
+        locationId:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: Nasi Kuning Cakalang Palu
+        portionGram:
+          type: number
+          example: 280
+        nutrition:
+          $ref: '#/components/schemas/Nutrition'
+        mealTime:
+          type: string
+          enum: [sarapan, makan_siang, makan_malam, camilan]
+          example: sarapan
+        notes:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    FoodLogInput:
+      type: object
+      required: [name, locationId, portionGram, nutrition]
+      properties:
+        name:
+          type: string
+          example: Kaledo (Kaki Lembu Donggala)
+        locationId:
+          type: integer
+          example: 3
+        foodId:
+          type: integer
+          nullable: true
+          example: 1
+        portionGram:
+          type: number
+          example: 350
+        nutrition:
+          $ref: '#/components/schemas/Nutrition'
+        mealTime:
+          type: string
+          enum: [sarapan, makan_siang, makan_malam, camilan]
+          example: makan_siang
+        notes:
+          type: string
+          example: Makan siang di Kawasan Talise
+
+    SingleFoodLogResponse:
+      type: object
+      properties:
+        status:
+          type: string
+        version:
+          type: string
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/FoodLog'
+
+    NutritionSummary:
+      type: object
+      properties:
+        date:
+          type: string
+          example: '2026-12-07'
+        username:
+          type: string
+        itemCount:
+          type: integer
+        totals:
+          $ref: '#/components/schemas/Nutrition'
+        untadEnvironment:
+          type: object
+          properties:
+            location:
+              type: string
+            weather:
+              $ref: '#/components/schemas/Weather'
+
+    RegisterRequest:
+      type: object
+      required: [username, password]
+      properties:
+        fullName:
+          type: string
+          example: Mahasiswa Teknik UNTAD
+        username:
+          type: string
+          minLength: 3
+          example: mahasiswa_baru
+        password:
+          type: string
+          minLength: 8
+          example: RahasiaUntad2026!
+
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          example: mahasiswa
+        password:
+          type: string
+          example: Mahasiswa2026!
+
+    UserPublic:
+      type: object
+      properties:
+        id:
+          type: integer
+        username:
+          type: string
+        fullName:
+          type: string
+        role:
+          type: string
+          enum: [admin, mahasiswa]
+
+    LoginResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        token:
+          type: string
+        tokenType:
+          type: string
+          example: Bearer
+        expiresIn:
+          type: integer
+          example: 3600
+        user:
+          $ref: '#/components/schemas/UserPublic'
+
+    DeleteResponse:
+      type: object
+      properties:
+        status:
+          type: string
+        version:
+          type: string
+        message:
+          type: string
+        deletedId:
+          type: integer
+        deletedCount:
+          type: integer
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+
+  responses:
+    BadRequest:
+      description: Permintaan atau payload input tidak valid
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthorized:
+      description: API key atau Bearer token tidak ada, tidak valid, atau kedaluwarsa
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Forbidden:
+      description: Token valid tetapi role atau kepemilikan tidak berhak melakukan operasi ini
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: Resource tidak ditemukan
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    MethodNotAllowed:
+      description: Method HTTP tidak didukung pada endpoint ini
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
