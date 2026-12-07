@@ -1,0 +1,26 @@
+{
+  "name": "nutricheck-untad-palu",
+  "version": "2.0.0",
+  "description": "NutriCheck UNTAD & Kota Palu - Sistem Pelacak Gizi & Katalog Kuliner Kampus (Node.js Native HTTP, REST v1/v2, GraphQL)",
+  "main": "Servernya/server.js",
+  "scripts": {
+    "start": "node Servernya/server.js",
+    "start:env": "node --env-file=.env Servernya/server.js",
+    "client": "node Client/client.js"
+  },
+  "keywords": [
+    "nodejs",
+    "rest-api",
+    "graphql",
+    "untad",
+    "palu",
+    "nutricheck"
+  ],
+  "author": "Kelompok 3 - Teknik Informatika UNTAD",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "graphql": "^16.15.0",
+    "mongodb": "^7.10.0"
+  }
+}
