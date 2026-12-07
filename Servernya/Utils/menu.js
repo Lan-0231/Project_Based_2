@@ -9,6 +9,19 @@ function buatError(statusCode, pesan) {
 }
 
 /**
+ * Menambahkan header CORS agar frontend browser dapat mengakses API REST & GraphQL.
+ */
+function setCorsHeaders(req, res) {
+    if (res.headersSent) return;
+    const allowedOrigin = process.env.CORS_ORIGIN || req.headers.origin || '*';
+    res.setHeader('Access-Control-Allow-Origin', allowedOrigin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, x-api-key');
+    res.setHeader('Access-Control-Expose-Headers', 'Location, Deprecation, Sunset');
+}
+
+/**
  * Mengirim respons JSON ke client dengan header tambahan opsional (misal Sunset/Location).
  */
 function kirimJSON(res, statusCode, data, extraHeaders = {}) {
@@ -56,6 +69,7 @@ function bacaBody(req) {
 
 module.exports = {
     buatError,
+    setCorsHeaders,
     kirimJSON,
     kirimError,
     bacaBody

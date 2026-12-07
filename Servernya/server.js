@@ -1,7 +1,7 @@
 const http = require('http');
 const { PORT } = require('./Config/env.js');
 const { connectToDb, ensureSeedData } = require('./Config/db.js');
-const { kirimError } = require('./Utils/menu.js');
+const { kirimError, setCorsHeaders } = require('./Utils/menu.js');
 const { verifyApiKey, extractUser } = require('./Middleware/middleware.js');
 const handleAuthEndpoint = require('./Route/auth-route.js');
 const v1Router = require('./Route/v1-route.js');
@@ -9,6 +9,14 @@ const v2Router = require('./Route/v2-route.js');
 const { handleGraphQL } = require('./GraphQL/graphql-handler.js');
 
 async function mainRouter(req, res) {
+    setCorsHeaders(req, res);
+
+    if (req.method === 'OPTIONS') {
+        res.writeHead(204);
+        res.end();
+        return;
+    }
+
     const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
     const segmen = url.pathname.split('/').filter(Boolean);
 
